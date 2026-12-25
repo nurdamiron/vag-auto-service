@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import sharp from "sharp";
 import {
   IMAGE_QUALITIES,
   IMAGE_WIDTHS,
@@ -10,7 +9,7 @@ import {
 /**
  * Our own image resizer, used instead of Vercel Image Optimization: that
  * quota is exhausted and answers 402 (see next.config.ts). Every photo is
- * resized to WebP once per width/quality and then served from Vercel's CDN
+ * resized to WebP once per width/quality and then served from the CDN
  * cache for a year, so the function runs only on a cache miss.
  *
  * Anything that goes wrong redirects to the original file: a guest sees a
@@ -19,7 +18,6 @@ import {
 
 export const runtime = "nodejs";
 
-const MAX_SOURCE_BYTES = 30 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 15_000;
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -60,33 +58,23 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // Cloudflare Image Transformations resize at the edge; if not enabled the
+    // original comes back unchanged.
     const upstream = await fetch(source, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+      cf: { image: { width, quality, format: "webp", fit: "scale-down" } },
+    } as RequestInit);
     const type = upstream.headers.get("content-type") ?? "";
     if (!upstream.ok || !type.startsWith("image/")) {
       return fallback(source.href);
     }
-    // Vector and animated images are passed through untouched.
     if (type.includes("svg") || type.includes("gif")) {
       return fallback(source.href);
     }
-    const input = Buffer.from(await upstream.arrayBuffer());
-    if (input.byteLength > MAX_SOURCE_BYTES) {
-      return fallback(source.href);
-    }
-
-    const output = await sharp(input)
-      .rotate()
-      .resize({ width, withoutEnlargement: true })
-      .webp({ quality })
-      .toBuffer();
-
-    return new NextResponse(new Uint8Array(output), {
+    return new NextResponse(upstream.body, {
       headers: {
-        "Content-Type": "image/webp",
+        "Content-Type": type,
         "Cache-Control": `public, max-age=${YEAR}, immutable`,
-        "CDN-Cache-Control": `public, s-maxage=${YEAR}`,
       },
     });
   } catch {

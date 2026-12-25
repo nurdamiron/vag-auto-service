@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { BrandLogo } from "@/components/site/BrandLogo";
+import { CurrentYear } from "@/components/site/CurrentYear";
 import { brands, business, nav, services, telLink, waLink } from "@/lib/data";
 
 export function Footer() {
@@ -145,7 +146,7 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {business.name}. Все права защищены.
+            © <CurrentYear initial={new Date().getFullYear()} /> {business.name}. Все права защищены.
           </p>
           <p>
             ★ {business.rating} на 2ГИС · VAG · Kia · Hyundai · {business.city}
